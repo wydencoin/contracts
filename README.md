@@ -4,7 +4,7 @@ Contratos Solidity, suíte de testes Hardhat e scripts de implantação da arqui
 
 | Contrato | Descrição | Testes |
 | :--- | :--- | :--- |
-| [`WydenCoin.sol`](contracts/WydenCoin.sol) | Token ERC-20 (`WC`), 0 casas decimais, emissão com motivo (`bytes32`), emissão atômica em lote, expiração individual por lote (FEFO) com prazo configurável e bloqueio de transferências P2P entre alunos | `test/WydenCoin.test.js` |
+| [`WydenCoin.sol`](contracts/WydenCoin.sol) | Token ERC-20 (`WC`), 0 casas decimais, emissão com motivo (`bytes32`), emissão atômica em lote (`MAX_BATCH_SIZE = 250`), expiração individual por lote (FEFO), pausa de emergência (`ERC20Pausable`) e bloqueio de transferências P2P entre alunos | `test/WydenCoin.test.js` |
 | [`RedemptionManager.sol`](contracts/RedemptionManager.sol) | Gestão do ciclo de vida de vouchers: custódia no resgate, queima (`burn`) na confirmação de uso, e restituição em cancelamento ou expiração | `test/RedemptionManager.test.js` |
 
 Documentação complementar em `docs/`:
@@ -13,16 +13,13 @@ Documentação complementar em `docs/`:
 
 ---
 
-## Endereços Implantados (Rede Besu QBFT)
+## Configuração de Rede e Endereços (via `.env`)
 
-* **RPC Endpoint:** `http://wydencoin-rpc.duckdns.org:8545` (acesso direto em rede autorizada) / `http://wydencoin-rpc.duckdns.org:8546` (via RPC Gateway autenticado)
-* **Chain ID:** `381660001` (`0x16bfab61`)
-* **Consenso:** QBFT (blocos a cada 2 segundos, `min-gas-price=0`)
+Nenhum IP, domínio, chave privada ou endereço de contrato de produção é armazenado neste repositório. Todas as configurações de rede são carregadas exclusivamente via `.env` e `addresses.json` (ambos ignorados pelo `.gitignore`):
 
-| Contrato | Endereço |
-| :--- | :--- |
-| `WydenCoin` (`WC`) | `0xdB6371a89E3C840a14DE470Dd0247cC7459Fa2A2` |
-| `RedemptionManager` | `0x6023FF0A8203ea32E737819B301D1672Dd2ECBE0` |
+* **Endpoint RPC (`BESU_RPC_URL`):** configurado no `.env` (acesso via VPN ou `http://127.0.0.1:8545` em ambiente local).
+* **Endereços implantados:** gravados automaticamente em `addresses.json` após o deploy (veja o modelo [`addresses.example.json`](addresses.example.json)).
+* **Consenso da rede privada:** Hyperledger Besu QBFT (blocos a cada 2 segundos, `min-gas-price=0`).
 
 ---
 
@@ -42,7 +39,7 @@ npm test
 npx hardhat test
 ```
 
-A suíte executa 26 testes cobrindo controle de acesso, validações de saldo e aprovação, reversões, expiração temporal e simulação de emissão quinzenal em lote (213 emissões para 66 alunos).
+A suíte valida controle de acesso, expiração individual por lote (FEFO), pausa de emergência (`ERC20Pausable`), limite de lote (`MAX_BATCH_SIZE`), ciclo de vida do `RedemptionManager` e simulação de emissão quinzenal em lote (213 emissões para 66 alunos).
 
 ### Nó Local Hardhat
 
@@ -62,7 +59,7 @@ npm run deploy:local
    ```bash
    cp .env.example .env
    ```
-2. Configure `DEPLOYER_PRIVATE_KEY` e demais endereços opcionais de roles.
+2. Preencha `BESU_RPC_URL`, `DEPLOYER_PRIVATE_KEY` (gerada aleatoriamente — nunca reutilize chaves públicas de desenvolvimento) e os endereços opcionais de roles (`MINTER_ADDRESS`, `DIRECTOR_ADDRESS`, `PAUSER_ADDRESS`, `CONFIRMER_ADDRESS`, `MANAGER_ADDRESS`).
 3. Execute o deploy:
    ```bash
    npm run deploy:besu
@@ -79,6 +76,7 @@ Os endereços implantados são gravados automaticamente em `addresses.json`.
 | `DEFAULT_ADMIN_ROLE` | `WydenCoin` e `RedemptionManager` | Administração de roles e vínculo do `RedemptionManager` (`setRedemptionManager`) | Conta de Governança / Deployer |
 | `MINTER_ROLE` | `WydenCoin` | Emissão individual (`mintReward`) e em lote (`mintRewardBatch`) | Backend / Motor de Recompensas |
 | `DIRECTOR_ROLE` | `WydenCoin` | Alteração do prazo de expiração das moedas (`setPeriodoExpiracao`) para novas emissões | Diretoria / Governança |
+| `PAUSER_ROLE` | `WydenCoin` | Pausa e retomada de emergência (`pause` / `unpause`) em caso de anomalia | Segurança / Governança |
 | `CONFIRMER_ROLE` | `RedemptionManager` | Validação operacional do voucher e queima definitiva das moedas (`confirmarUso`) | API dos Estabelecimentos |
 | `MANAGER_ROLE` | `RedemptionManager` | Cancelamento administrativo (`cancelar`) e estorno por vencimento (`expirar`) | API de Gestão / Rotina Cron |
 
@@ -101,7 +99,7 @@ O parâmetro `motivo` é codificado em `bytes32` legível via `ethers.encodeByte
 
 ---
 
-## Expiração por Lote e Governança do Prazo
+## Expiração por Lote e Pausa de Emergência
 
 Cada recebimento de WydenCoin registra um lote próprio na carteira do aluno contendo quantidade, data de recebimento e data de expiração (`expiraEm = block.timestamp + periodoExpiracao`), com prazo padrão inicial de **365 dias**.
 
@@ -109,6 +107,7 @@ Cada recebimento de WydenCoin registra um lote próprio na carteira do aluno con
 * **Consumo FEFO (*First-Expired, First-Out*):** ao resgatar benefícios, os tokens mais próximos do vencimento são consumidos primeiro.
 * **Alteração de prazo (`DIRECTOR_ROLE`):** contas autorizadas com `DIRECTOR_ROLE` podem alterar o prazo via `setPeriodoExpiracao(uint64 novoPeriodo)` (ou definir `0` para desativar). A alteração vale exclusivamente para **novas emissões**, preservando a data de validade dos lotes já creditados.
 * **Queima on-chain (`_burn`):** `balanceOf(aluno)` desconta imediatamente lotes vencidos; a queima efetiva (redução de `totalSupply` e evento `TokensExpirados`) ocorre automaticamente em movimentações da carteira ou sob demanda via `expirarSaldo(aluno)` e `expirarSaldoBatch(alunos[])`.
+* **Pausa de emergência (`PAUSER_ROLE`):** `pause()` congela imediatamente emissões, resgates, transferências e queimas sem derrubar os nós da rede; `unpause()` restabelece o funcionamento normal após a contenção.
 
 ---
 
@@ -137,6 +136,6 @@ A documentação canônica de integração via API REST e SDK cliente reside no 
 * **Especificação de chamadas HTTP/JSON (cURL, Python, Dart, fetch):** `infra/gateway/GUIA_CHAMADAS_JSON.md`
 * **Guia do cliente SDK JavaScript:** `infra/gateway/GUIA_CHAMADAS_GATEWAY_CLIENT.md`
 
-Exemplos executáveis disponíveis neste repositório:
+Exemplos disponíveis neste repositório (configurados via `.env`):
 * Cliente REST via Gateway: [`scripts/gateway_client.example.js`](scripts/gateway_client.example.js)
 * Integração direta via `ethers.js`: [`scripts/backend_api.example.js`](scripts/backend_api.example.js)
