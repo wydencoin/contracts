@@ -80,6 +80,27 @@ Os endereços implantados são gravados automaticamente em `addresses.json`.
 | `CONFIRMER_ROLE` | `RedemptionManager` | Validação operacional do voucher e queima definitiva das moedas (`confirmarUso`) | API dos Estabelecimentos |
 | `MANAGER_ROLE` | `RedemptionManager` | Cancelamento administrativo (`cancelar`) e estorno por vencimento (`expirar`) | API de Gestão / Rotina Cron |
 
+### Gestão Operacional de Roles para Múltiplos Colaboradores
+
+Os contratos suportam múltiplos endereços simultâneos por role sem necessidade de redeploy. Utilize o script [`scripts/manage_roles.js`](scripts/manage_roles.js) (que lê os endereços de `addresses.json` e utiliza a conta `DEPLOYER_PRIVATE_KEY` configurada no `.env` com `DEFAULT_ADMIN_ROLE`):
+
+```bash
+# Consultar se um colaborador possui determinada role
+ACTION=check CONTRACT=RedemptionManager ROLE=CONFIRMER_ROLE TARGET_ADDRESS=0x<ENDERECO_COLABORADOR> \
+  npm run roles:besu
+
+# Conceder CONFIRMER_ROLE a um operador de estabelecimento
+ACTION=grant CONTRACT=RedemptionManager ROLE=CONFIRMER_ROLE TARGET_ADDRESS=0x<ENDERECO_COLABORADOR> \
+  npm run roles:besu
+
+# Revogar MINTER_ROLE de uma conta no WydenCoin
+ACTION=revoke CONTRACT=WydenCoin ROLE=MINTER_ROLE TARGET_ADDRESS=0x<ENDERECO_COLABORADOR> \
+  npm run roles:besu
+```
+
+* Para ambiente local Hardhat, substitua `npm run roles:besu` por `npm run roles:local`.
+* O script valida contrato, nome da role, formato do endereço (`ethers.isAddress`) e se o signatário possui `DEFAULT_ADMIN_ROLE` antes de enviar a transação, além de ignorar operações já aplicadas (idempotência).
+
 ---
 
 ## Códigos de Motivo de Emissão (`bytes32`)

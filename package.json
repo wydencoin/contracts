@@ -6,7 +6,9 @@
     "test": "hardhat test",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
-    "deploy:besu": "hardhat run scripts/deploy.js --network besuLocal"
+    "deploy:besu": "hardhat run scripts/deploy.js --network besuLocal",
+    "roles:local": "hardhat run scripts/manage_roles.js --network localhost",
+    "roles:besu": "hardhat run scripts/manage_roles.js --network besuLocal"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
