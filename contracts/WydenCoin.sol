@@ -3,13 +3,16 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
 
-contract WydenCoin is ERC20, ERC20Burnable, AccessControl {
+contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
     bytes32 public constant MINTER_ROLE = keccak256("MINTER_ROLE");
     bytes32 public constant DIRECTOR_ROLE = keccak256("DIRECTOR_ROLE");
+    bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
 
     uint64 public constant PERIODO_EXPIRACAO_PADRAO = 365 days;
+    uint256 public constant MAX_BATCH_SIZE = 250;
 
     struct Lote {
         uint128 valor;
@@ -33,6 +36,7 @@ contract WydenCoin is ERC20, ERC20Burnable, AccessControl {
     constructor() ERC20("WydenCoin", "WC") {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(DIRECTOR_ROLE, msg.sender);
+        _grantRole(PAUSER_ROLE, msg.sender);
     }
 
     // Define o endereco do contrato de resgate autorizado
@@ -49,6 +53,16 @@ contract WydenCoin is ERC20, ERC20Burnable, AccessControl {
         uint64 anterior = periodoExpiracao;
         periodoExpiracao = novoPeriodo;
         emit PeriodoExpiracaoAtualizado(anterior, novoPeriodo, msg.sender);
+    }
+
+    // Congela emissoes, transferencias e queimas em caso de emergencia
+    function pause() external onlyRole(PAUSER_ROLE) {
+        _pause();
+    }
+
+    // Retoma as operacoes apos contencao de emergencia
+    function unpause() external onlyRole(PAUSER_ROLE) {
+        _unpause();
     }
 
     // 0 casas decimais (1 WC = 1 inteiro)
@@ -120,7 +134,7 @@ contract WydenCoin is ERC20, ERC20Burnable, AccessControl {
         emit RewardMinted(aluno, valor, motivo);
     }
 
-    // Emissao atomica em lote
+    // Emissao atomica em lote (com limite maximo por transacao)
     function mintRewardBatch(
         address[] calldata alunos,
         uint256[] calldata valores,
@@ -130,14 +144,15 @@ contract WydenCoin is ERC20, ERC20Burnable, AccessControl {
             alunos.length == valores.length && valores.length == motivos.length,
             "WydenCoin: arrays devem ter o mesmo tamanho"
         );
+        require(alunos.length <= MAX_BATCH_SIZE, "WydenCoin: lote excede MAX_BATCH_SIZE");
         for (uint256 i = 0; i < alunos.length; i++) {
             _mint(alunos[i], valores[i]);
             emit RewardMinted(alunos[i], valores[i], motivos[i]);
         }
     }
 
-    // Hook de atualizacao de saldo: bloqueia transferencias P2P e sincroniza lotes FEFO
-    function _update(address from, address to, uint256 value) internal override {
+    // Hook de atualizacao de saldo: aplica pausa, bloqueia P2P e sincroniza lotes FEFO
+    function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Pausable) {
         if (_purgando) {
             super._update(from, to, value);
             return;

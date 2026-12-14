@@ -1,7 +1,7 @@
 {
-  "WydenCoin": "0x42699A7612A82f1d9C36148af9C77354759b210b",
-  "RedemptionManager": "0xa50a51c09a5c451C52BB714527E1974b686D8e77",
+  "WydenCoin": "0x<ENDERECO_CONTRATO_WYDENCOIN>",
+  "RedemptionManager": "0x<ENDERECO_CONTRATO_REDEMPTION_MANAGER>",
   "network": "besuLocal",
   "chainId": "381660001",
-  "updatedAt": "2026-10-30T00:00:00.000Z"
+  "updatedAt": "2026-01-01T00:00:00.000Z"
 }

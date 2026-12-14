@@ -7,13 +7,14 @@ const UM_DIA = 86400n;
 const UM_ANO = 365n * UM_DIA;
 
 describe("WydenCoin", function () {
-  let wc, admin, minter, director, rm, aluno1, aluno2, outro;
+  let wc, admin, minter, director, pauser, rm, aluno1, aluno2, outro;
 
   beforeEach(async () => {
-    [admin, minter, director, rm, aluno1, aluno2, outro] = await ethers.getSigners();
+    [admin, minter, director, pauser, rm, aluno1, aluno2, outro] = await ethers.getSigners();
     wc = await ethers.deployContract("WydenCoin");
     await wc.grantRole(await wc.MINTER_ROLE(), minter.address);
     await wc.grantRole(await wc.DIRECTOR_ROLE(), director.address);
+    await wc.grantRole(await wc.PAUSER_ROLE(), pauser.address);
     await wc.setRedemptionManager(rm.address); // RM simulado por uma conta comum
   });
 
@@ -209,6 +210,54 @@ describe("WydenCoin", function () {
       await time.increase(2n * UM_ANO);
       expect(await wc.balanceOf(rm.address)).to.equal(100n);
       expect(await wc.saldoExpiravel(rm.address)).to.equal(0n);
+    });
+  });
+
+  // ---- Pausa de Emergência (ERC20Pausable) e Limite de Lote ----
+
+  describe("Pausa de Emergência e Limite de Lote", function () {
+    it("permite pausar com PAUSER_ROLE bloqueando emissões, transferências e queimas, e retomar com unpause", async () => {
+      await wc.connect(minter).mintReward(aluno1.address, 100, motivo("SIA_15D"));
+      await wc.connect(aluno1).approve(rm.address, 50);
+
+      await wc.connect(pauser).pause();
+      expect(await wc.paused()).to.be.true;
+
+      await expect(wc.connect(minter).mintReward(aluno1.address, 10, motivo("SIA_15D")))
+        .to.be.revertedWithCustomError(wc, "EnforcedPause");
+      await expect(wc.connect(minter).mintRewardBatch([aluno1.address], [10], [motivo("SIA_15D")]))
+        .to.be.revertedWithCustomError(wc, "EnforcedPause");
+      await expect(wc.connect(rm).transferFrom(aluno1.address, rm.address, 20))
+        .to.be.revertedWithCustomError(wc, "EnforcedPause");
+      await expect(wc.connect(aluno1).burn(10))
+        .to.be.revertedWithCustomError(wc, "EnforcedPause");
+
+      await wc.connect(pauser).unpause();
+      expect(await wc.paused()).to.be.false;
+
+      await wc.connect(minter).mintReward(aluno1.address, 10, motivo("SIA_15D"));
+      expect(await wc.balanceOf(aluno1.address)).to.equal(110n);
+    });
+
+    it("bloqueia pause e unpause por contas sem PAUSER_ROLE", async () => {
+      await expect(wc.connect(outro).pause())
+        .to.be.revertedWithCustomError(wc, "AccessControlUnauthorizedAccount");
+      await expect(wc.connect(minter).pause())
+        .to.be.revertedWithCustomError(wc, "AccessControlUnauthorizedAccount");
+
+      await wc.connect(pauser).pause();
+      await expect(wc.connect(outro).unpause())
+        .to.be.revertedWithCustomError(wc, "AccessControlUnauthorizedAccount");
+    });
+
+    it("recusa mintRewardBatch acima de MAX_BATCH_SIZE", async () => {
+      const max = Number(await wc.MAX_BATCH_SIZE());
+      const alunos = Array.from({ length: max + 1 }, () => aluno1.address);
+      const valores = Array.from({ length: max + 1 }, () => 1);
+      const motivos = Array.from({ length: max + 1 }, () => motivo("SIA_15D"));
+
+      await expect(wc.connect(minter).mintRewardBatch(alunos, valores, motivos))
+        .to.be.revertedWith("WydenCoin: lote excede MAX_BATCH_SIZE");
     });
   });
 
