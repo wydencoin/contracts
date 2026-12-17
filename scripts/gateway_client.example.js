@@ -15,8 +15,8 @@
  * ==============================================================================
  */
 
-const GATEWAY_URL = process.env.BLOCKCHAIN_GATEWAY_URL || "";
-const API_KEY = process.env.BLOCKCHAIN_GATEWAY_TOKEN || "";
+const GATEWAY_URL = process.env.BLOCKCHAIN_GATEWAY_URL || ''
+const API_KEY = process.env.BLOCKCHAIN_GATEWAY_TOKEN || ''
 
 /**
  * Classe cliente que encapsula todas as operacoes do Gateway Blockchain.
@@ -26,41 +26,41 @@ class WydencoinGatewayClient {
    * @param {string} baseUrl - URL base do gateway (definida em BLOCKCHAIN_GATEWAY_URL no .env)
    * @param {string} apiKey  - Token secreto de autenticacao do header X-API-KEY
    */
-  constructor(baseUrl = GATEWAY_URL, apiKey = API_KEY) {
-    this.baseUrl = (baseUrl || "").replace(/\/$/, "");
-    this.apiKey = apiKey;
+  constructor (baseUrl = GATEWAY_URL, apiKey = API_KEY) {
+    this.baseUrl = (baseUrl || '').replace(/\/$/, '')
+    this.apiKey = apiKey
   }
 
   /**
    * Metodo interno utilitario para envio de requisicoes HTTP padronizadas.
    * @private
    */
-  async _request(endpoint, options = {}) {
+  async _request (endpoint, options = {}) {
     if (!this.baseUrl) {
-      throw new Error("BLOCKCHAIN_GATEWAY_URL nao configurado. Defina no .env ou passe no construtor.");
+      throw new Error('BLOCKCHAIN_GATEWAY_URL nao configurado. Defina no .env ou passe no construtor.')
     }
-    const url = `${this.baseUrl}${endpoint}`;
+    const url = `${this.baseUrl}${endpoint}`
     const headers = {
-      "Content-Type": "application/json",
-      ...(this.apiKey ? { "X-API-KEY": this.apiKey } : {}),
+      'Content-Type': 'application/json',
+      ...(this.apiKey ? { 'X-API-KEY': this.apiKey } : {}),
       ...(options.headers || {})
-    };
+    }
 
     const config = {
-      method: options.method || "GET",
+      method: options.method || 'GET',
       headers,
       ...(options.body ? { body: JSON.stringify(options.body) } : {})
-    };
-
-    const response = await fetch(url, config);
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const msg = (data && data.error) || `Erro HTTP ${response.status}: ${response.statusText}`;
-      throw new Error(msg);
     }
 
-    return data;
+    const response = await fetch(url, config)
+    const data = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      const msg = (data && data.error) || `Erro HTTP ${response.status}: ${response.statusText}`
+      throw new Error(msg)
+    }
+
+    return data
   }
 
   // ============================================================================
@@ -78,8 +78,8 @@ class WydencoinGatewayClient {
    *   timestamp: string
    * }>}
    */
-  async getHealth() {
-    return this._request("/health");
+  async getHealth () {
+    return this._request('/health')
   }
 
   // ============================================================================
@@ -93,11 +93,11 @@ class WydencoinGatewayClient {
    * @param {string} alunoAddress - Endereco hexadecimal da carteira (0x...)
    * @returns {Promise<{ success: boolean, aluno: string, saldo: number, unidade: string }>}
    */
-  async getSaldo(alunoAddress) {
+  async getSaldo (alunoAddress) {
     if (!alunoAddress) {
-      throw new Error("Endereco do aluno e obrigatorio.");
+      throw new Error('Endereco do aluno e obrigatorio.')
     }
-    return this._request(`/api/v1/saldo/${alunoAddress}`);
+    return this._request(`/api/v1/saldo/${alunoAddress}`)
   }
 
   /**
@@ -106,11 +106,11 @@ class WydencoinGatewayClient {
    * @param {string} alunoAddress - Endereco hexadecimal da carteira (0x...)
    * @returns {Promise<{ success: boolean, aluno: string, saldoValido: number, saldoExpiravel: number, lotes: Array }>}
    */
-  async getLotesSaldo(alunoAddress) {
+  async getLotesSaldo (alunoAddress) {
     if (!alunoAddress) {
-      throw new Error("Endereco do aluno e obrigatorio.");
+      throw new Error('Endereco do aluno e obrigatorio.')
     }
-    return this._request(`/api/v1/saldo/${alunoAddress}/lotes`);
+    return this._request(`/api/v1/saldo/${alunoAddress}/lotes`)
   }
 
   /**
@@ -118,8 +118,8 @@ class WydencoinGatewayClient {
    *
    * @returns {Promise<{ success: boolean, periodoSegundos: number, periodoDias: number, ativo: boolean }>}
    */
-  async getPoliticaExpiracao() {
-    return this._request("/api/v1/config/expiracao");
+  async getPoliticaExpiracao () {
+    return this._request('/api/v1/config/expiracao')
   }
 
   /**
@@ -128,11 +128,11 @@ class WydencoinGatewayClient {
    * @param {{ dias?: number, segundos?: number, directorPrivateKey?: string }} opcoes
    * @returns {Promise<{ success: boolean, periodoSegundos: number, periodoDias: number, ativo: boolean, txHash: string, blockNumber: number }>}
    */
-  async alterarPeriodoExpiracao({ dias, segundos, directorPrivateKey } = {}) {
-    return this._request("/api/v1/config/expiracao", {
-      method: "PUT",
+  async alterarPeriodoExpiracao ({ dias, segundos, directorPrivateKey } = {}) {
+    return this._request('/api/v1/config/expiracao', {
+      method: 'PUT',
       body: { dias, segundos, directorPrivateKey }
-    });
+    })
   }
 
   /**
@@ -141,12 +141,12 @@ class WydencoinGatewayClient {
    * @param {string|string[]} alunos - Endereco ou lista de enderecos de carteiras
    * @returns {Promise<{ success: boolean, totalContasVerificadas: number, totalQueimado: number, detalhes: Array, txHash: string }>}
    */
-  async executarExpiracao(alunos) {
-    const lista = Array.isArray(alunos) ? alunos : [alunos];
-    return this._request("/api/v1/expiracao/executar", {
-      method: "POST",
+  async executarExpiracao (alunos) {
+    const lista = Array.isArray(alunos) ? alunos : [alunos]
+    return this._request('/api/v1/expiracao/executar', {
+      method: 'POST',
       body: { alunos: lista }
-    });
+    })
   }
 
   /**
@@ -158,19 +158,19 @@ class WydencoinGatewayClient {
    * @param {string} motivo       - Codigo do motivo (Ex: 'SIA_15D', 'PRES_15D', 'SIMULADO')
    * @returns {Promise<{ success: boolean, txHash: string, blockNumber: number, aluno: string, valor: number, motivo: string }>}
    */
-  async emitirRecompensa(alunoAddress, valor, motivo) {
+  async emitirRecompensa (alunoAddress, valor, motivo) {
     if (!alunoAddress || !valor || valor <= 0) {
-      throw new Error("Dados invalidos: informe aluno e valor positivo.");
+      throw new Error('Dados invalidos: informe aluno e valor positivo.')
     }
 
-    return this._request("/api/v1/recompensas/mint", {
-      method: "POST",
+    return this._request('/api/v1/recompensas/mint', {
+      method: 'POST',
       body: {
         aluno: alunoAddress,
         valor: Number(valor),
-        motivo: motivo || "RECOMPENSA"
+        motivo: motivo || 'RECOMPENSA'
       }
-    });
+    })
   }
 
   /**
@@ -180,15 +180,15 @@ class WydencoinGatewayClient {
    * @param {Array<{ aluno: string, valor: number, motivo: string }>} itens - Lista de premiacoes
    * @returns {Promise<{ success: boolean, totalItens: number, txHash: string, blockNumber: number }>}
    */
-  async emitirLoteRecompensas(itens) {
+  async emitirLoteRecompensas (itens) {
     if (!Array.isArray(itens) || itens.length === 0) {
-      throw new Error("A lista de itens para lote nao pode ser vazia.");
+      throw new Error('A lista de itens para lote nao pode ser vazia.')
     }
 
-    return this._request("/api/v1/recompensas/mint-batch", {
-      method: "POST",
+    return this._request('/api/v1/recompensas/mint-batch', {
+      method: 'POST',
       body: { itens }
-    });
+    })
   }
 
   // ============================================================================
@@ -205,20 +205,20 @@ class WydencoinGatewayClient {
    * @param {number} [horasValidade=24] - Prazo para expiracao do voucher em horas
    * @returns {Promise<{ success: boolean, idResgate: number, beneficioId: number, valor: number, expiraEm: number, txHash: string }>}
    */
-  async solicitarResgate(alunoPrivateKey, beneficioId, valor, horasValidade = 24) {
+  async solicitarResgate (alunoPrivateKey, beneficioId, valor, horasValidade = 24) {
     if (!alunoPrivateKey || !beneficioId || !valor) {
-      throw new Error("Chave do aluno, beneficioId e valor sao obrigatorios.");
+      throw new Error('Chave do aluno, beneficioId e valor sao obrigatorios.')
     }
 
-    return this._request("/api/v1/resgates", {
-      method: "POST",
+    return this._request('/api/v1/resgates', {
+      method: 'POST',
       body: {
         alunoPrivateKey,
         beneficioId: Number(beneficioId),
         valor: Number(valor),
         horasValidade: Number(horasValidade)
       }
-    });
+    })
   }
 
   /**
@@ -236,9 +236,9 @@ class WydencoinGatewayClient {
    *   statusCode: number
    * }>}
    */
-  async consultarResgate(id) {
-    if (!id) throw new Error("ID do resgate e obrigatorio.");
-    return this._request(`/api/v1/resgates/${id}`);
+  async consultarResgate (id) {
+    if (!id) throw new Error('ID do resgate e obrigatorio.')
+    return this._request(`/api/v1/resgates/${id}`)
   }
 
   /**
@@ -248,9 +248,9 @@ class WydencoinGatewayClient {
    * @param {number} id - ID do resgate on-chain
    * @returns {Promise<{ success: boolean, id: number, status: 'Utilizado', txHash: string, blockNumber: number }>}
    */
-  async confirmarUsoVoucher(id) {
-    if (!id) throw new Error("ID do resgate e obrigatorio.");
-    return this._request(`/api/v1/resgates/${id}/confirmar`, { method: "POST" });
+  async confirmarUsoVoucher (id) {
+    if (!id) throw new Error('ID do resgate e obrigatorio.')
+    return this._request(`/api/v1/resgates/${id}/confirmar`, { method: 'POST' })
   }
 
   /**
@@ -259,9 +259,9 @@ class WydencoinGatewayClient {
    * @param {number} id - ID do resgate on-chain
    * @returns {Promise<{ success: boolean, id: number, status: 'Cancelado', txHash: string, blockNumber: number }>}
    */
-  async cancelarVoucher(id) {
-    if (!id) throw new Error("ID do resgate e obrigatorio.");
-    return this._request(`/api/v1/resgates/${id}/cancelar`, { method: "POST" });
+  async cancelarVoucher (id) {
+    if (!id) throw new Error('ID do resgate e obrigatorio.')
+    return this._request(`/api/v1/resgates/${id}/cancelar`, { method: 'POST' })
   }
 
   /**
@@ -271,9 +271,9 @@ class WydencoinGatewayClient {
    * @param {number} id - ID do resgate on-chain
    * @returns {Promise<{ success: boolean, id: number, status: 'Expirado', txHash: string, blockNumber: number }>}
    */
-  async expirarVoucher(id) {
-    if (!id) throw new Error("ID do resgate e obrigatorio.");
-    return this._request(`/api/v1/resgates/${id}/expirar`, { method: "POST" });
+  async expirarVoucher (id) {
+    if (!id) throw new Error('ID do resgate e obrigatorio.')
+    return this._request(`/api/v1/resgates/${id}/expirar`, { method: 'POST' })
   }
 
   // ============================================================================
@@ -287,29 +287,29 @@ class WydencoinGatewayClient {
    * @param {Array}  [params=[]] - Parametros do metodo
    * @returns {Promise<{ success: boolean, result: any }>}
    */
-  async chamadaRpcBruta(method, params = []) {
-    return this._request("/api/v1/rpc", {
-      method: "POST",
+  async chamadaRpcBruta (method, params = []) {
+    return this._request('/api/v1/rpc', {
+      method: 'POST',
       body: { method, params }
-    });
+    })
   }
 
-  async getStatusEmergencia() {
-    return this._request("/api/v1/emergencia/status");
+  async getStatusEmergencia () {
+    return this._request('/api/v1/emergencia/status')
   }
 
-  async pausarContrato(pauserPrivateKey) {
-    return this._request("/api/v1/emergencia/pausar", {
-      method: "POST",
+  async pausarContrato (pauserPrivateKey) {
+    return this._request('/api/v1/emergencia/pausar', {
+      method: 'POST',
       body: pauserPrivateKey ? { pauserPrivateKey } : {}
-    });
+    })
   }
 
-  async retomarContrato(pauserPrivateKey) {
-    return this._request("/api/v1/emergencia/retomar", {
-      method: "POST",
+  async retomarContrato (pauserPrivateKey) {
+    return this._request('/api/v1/emergencia/retomar', {
+      method: 'POST',
       body: pauserPrivateKey ? { pauserPrivateKey } : {}
-    });
+    })
   }
 }
 
@@ -317,52 +317,52 @@ class WydencoinGatewayClient {
 // DEMONSTRACAO / EXEMPLO EXECUTAVEL
 // ==============================================================================
 
-async function main() {
+async function main () {
   if (!GATEWAY_URL) {
-    throw new Error("Defina BLOCKCHAIN_GATEWAY_URL e BLOCKCHAIN_GATEWAY_TOKEN no ambiente antes de executar.");
+    throw new Error('Defina BLOCKCHAIN_GATEWAY_URL e BLOCKCHAIN_GATEWAY_TOKEN no ambiente antes de executar.')
   }
-  const alunoExemplo = process.env.TEST_WALLET_ADDRESS || "";
+  const alunoExemplo = process.env.TEST_WALLET_ADDRESS || ''
   if (!alunoExemplo) {
-    throw new Error("Defina TEST_WALLET_ADDRESS com um endereco 0x valido para o teste demonstrativo.");
+    throw new Error('Defina TEST_WALLET_ADDRESS com um endereco 0x valido para o teste demonstrativo.')
   }
 
-  console.log("==================================================================");
-  console.log("Iniciando teste de integracao com o Wydencoin RPC Gateway...");
-  console.log(`Endpoint: ${GATEWAY_URL}`);
-  console.log("==================================================================\n");
+  console.log('==================================================================')
+  console.log('Iniciando teste de integracao com o Wydencoin RPC Gateway...')
+  console.log(`Endpoint: ${GATEWAY_URL}`)
+  console.log('==================================================================\n')
 
-  const client = new WydencoinGatewayClient(GATEWAY_URL, API_KEY);
+  const client = new WydencoinGatewayClient(GATEWAY_URL, API_KEY)
 
   // 1. Validar conexao e saude da rede
-  console.log("-> 1. Testando GET /health...");
-  const saude = await client.getHealth();
-  console.log("Status:", saude.status);
-  console.log(`Chain ID: ${saude.network.chainId} | Bloco Atual: ${saude.network.blockNumber} | Peers: ${saude.network.peers}`);
-  console.log("Contrato WC:", saude.contracts.wydenCoin);
+  console.log('-> 1. Testando GET /health...')
+  const saude = await client.getHealth()
+  console.log('Status:', saude.status)
+  console.log(`Chain ID: ${saude.network.chainId} | Bloco Atual: ${saude.network.blockNumber} | Peers: ${saude.network.peers}`)
+  console.log('Contrato WC:', saude.contracts.wydenCoin)
 
   // 2. Consulta de Saldo de um Aluno
-  console.log(`\n-> 2. Testando GET /api/v1/saldo/${alunoExemplo}...`);
-  const saldoAntes = await client.getSaldo(alunoExemplo);
-  console.log(`Saldo inicial: ${saldoAntes.saldo} ${saldoAntes.unidade}`);
+  console.log(`\n-> 2. Testando GET /api/v1/saldo/${alunoExemplo}...`)
+  const saldoAntes = await client.getSaldo(alunoExemplo)
+  console.log(`Saldo inicial: ${saldoAntes.saldo} ${saldoAntes.unidade}`)
 
   // 3. Emissao de Moedas Individual (Mint)
-  console.log("\n-> 3. Testando POST /api/v1/recompensas/mint...");
-  const mintResult = await client.emitirRecompensa(alunoExemplo, 10, "SIA_15D");
-  console.log(`[OK] ${mintResult.valor} WC emitidos para ${mintResult.aluno}`);
-  console.log(`TxHash: ${mintResult.txHash} (Bloco #${mintResult.blockNumber})`);
+  console.log('\n-> 3. Testando POST /api/v1/recompensas/mint...')
+  const mintResult = await client.emitirRecompensa(alunoExemplo, 10, 'SIA_15D')
+  console.log(`[OK] ${mintResult.valor} WC emitidos para ${mintResult.aluno}`)
+  console.log(`TxHash: ${mintResult.txHash} (Bloco #${mintResult.blockNumber})`)
 
   // 4. Confirmar saldo atualizado
-  const saldoDepois = await client.getSaldo(alunoExemplo);
-  console.log(`Saldo atualizado: ${saldoDepois.saldo} ${saldoDepois.unidade} (+10 WC)`);
+  const saldoDepois = await client.getSaldo(alunoExemplo)
+  console.log(`Saldo atualizado: ${saldoDepois.saldo} ${saldoDepois.unidade} (+10 WC)`)
 
   // 5. Teste de Passthrough RPC Bruto
-  console.log("\n-> 4. Testando POST /api/v1/rpc (eth_blockNumber)...");
-  const rpcResult = await client.chamadaRpcBruta("eth_blockNumber", []);
-  console.log(`Bloco retornado via RPC: ${parseInt(rpcResult.result, 16)} (${rpcResult.result})`);
+  console.log('\n-> 4. Testando POST /api/v1/rpc (eth_blockNumber)...')
+  const rpcResult = await client.chamadaRpcBruta('eth_blockNumber', [])
+  console.log(`Bloco retornado via RPC: ${parseInt(rpcResult.result, 16)} (${rpcResult.result})`)
 
-  console.log("\n==================================================================");
-  console.log("Todos os testes do cliente foram executados com sucesso!");
-  console.log("==================================================================");
+  console.log('\n==================================================================')
+  console.log('Todos os testes do cliente foram executados com sucesso!')
+  console.log('==================================================================')
 }
 
 // Exporta a classe para ser importada como modulo no backend da aplicacao:
@@ -371,12 +371,12 @@ module.exports = {
   WydencoinGatewayClient,
   GATEWAY_URL,
   API_KEY
-};
+}
 
 // Executa a demonstracao caso o script seja chamado diretamente via terminal
 if (require.main === module) {
   main().catch((erro) => {
-    console.error("\n[FALHA NO CLIENTE]:", erro.message);
-    process.exit(1);
-  });
+    console.error('\n[FALHA NO CLIENTE]:', erro.message)
+    process.exit(1)
+  })
 }
