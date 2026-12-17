@@ -14,5 +14,8 @@
     "dotenv": "^18.0.9",
     "hardhat": "^2.29.1"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": "^26.15"
+  }
 }
