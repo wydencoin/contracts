@@ -1,19 +1,11 @@
 /**
- * ==============================================================================
- * Wydencoin Blockchain Gateway - Cliente & Documentacao Executavel (Node.js)
- * ==============================================================================
+ * Cliente HTTP de exemplo para integracao com o WydenCoin RPC Gateway.
+ * Requer Node.js v18+ (fetch nativo).
  *
- * Este arquivo fornece um cliente HTTP pronto para uso na integracao da API
- * principal do WydenCoin com a blockchain Hyperledger Besu atraves do RPC Gateway.
- *
- * Requisitos:
- *   - Node.js v18+ (usa o fetch nativo, sem necessidade de dependencias externas).
- *
- * Como testar este arquivo diretamente:
- *   $ BLOCKCHAIN_GATEWAY_TOKEN="<SUA_API_KEY>" node gateway_client.example.js
- *
- * ==============================================================================
+ * Uso: BLOCKCHAIN_GATEWAY_TOKEN="<API_KEY>" node gateway_client.example.js
  */
+
+import path from 'node:path'
 
 const GATEWAY_URL = process.env.BLOCKCHAIN_GATEWAY_URL || ''
 const API_KEY = process.env.BLOCKCHAIN_GATEWAY_TOKEN || ''
@@ -63,10 +55,6 @@ class WydencoinGatewayClient {
     return data
   }
 
-  // ============================================================================
-  // 1. MONITORAMENTO & SAUDE DA REDE
-  // ============================================================================
-
   /**
    * Consulta a saude geral da rede Besu e o estado dos contratos inteligentes.
    * Rota publica: nao exige envio de token.
@@ -81,10 +69,6 @@ class WydencoinGatewayClient {
   async getHealth () {
     return this._request('/health')
   }
-
-  // ============================================================================
-  // 2. TOKEN WYDENCOIN (WC) & SALDO
-  // ============================================================================
 
   /**
    * Consulta o saldo disponivel de WydenCoins (WC) de uma carteira de aluno.
@@ -191,10 +175,6 @@ class WydencoinGatewayClient {
     })
   }
 
-  // ============================================================================
-  // 3. CICLO DE VIDA DE RESGATES (REDEMPTION MANAGER)
-  // ============================================================================
-
   /**
    * Registra a solicitacao de resgate de um beneficio pelo aluno.
    * Transfere os tokens da carteira do aluno para a custodia temporaria do contrato.
@@ -276,10 +256,6 @@ class WydencoinGatewayClient {
     return this._request(`/api/v1/resgates/${id}/expirar`, { method: 'POST' })
   }
 
-  // ============================================================================
-  // 4. PASSTHROUGH RPC BRUTO (AVANCADO)
-  // ============================================================================
-
   /**
    * Executa qualquer metodo padrao Ethereum JSON-RPC atraves da conexao segura do gateway.
    *
@@ -312,10 +288,6 @@ class WydencoinGatewayClient {
     })
   }
 }
-
-// ==============================================================================
-// DEMONSTRACAO / EXEMPLO EXECUTAVEL
-// ==============================================================================
 
 async function main () {
   if (!GATEWAY_URL) {
@@ -366,15 +338,15 @@ async function main () {
 }
 
 // Exporta a classe para ser importada como modulo no backend da aplicacao:
-// const { WydencoinGatewayClient } = require('./gateway_client');
-module.exports = {
+// import { WydencoinGatewayClient } from './gateway_client.js'
+export {
   WydencoinGatewayClient,
   GATEWAY_URL,
   API_KEY
 }
 
 // Executa a demonstracao caso o script seja chamado diretamente via terminal
-if (require.main === module) {
+if (path.resolve(process.argv[1] || '') === import.meta.filename) {
   main().catch((erro) => {
     console.error('\n[FALHA NO CLIENTE]:', erro.message)
     process.exit(1)

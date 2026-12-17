@@ -1,26 +1,31 @@
-const { expect } = require('chai')
-const { ethers } = require('hardhat')
-const path = require('path')
-const fs = require('fs')
+import assert from 'node:assert/strict'
+import { before, beforeEach, describe, it } from 'node:test'
+import fs from 'node:fs'
+import path from 'node:path'
+import hre from 'hardhat'
+import { keccak256, stringToHex, toBytes } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 
 function getStudentWallet (matricula) {
-  const hash = ethers.keccak256(ethers.toUtf8Bytes(matricula))
-  return new ethers.Wallet(hash).address
+  const hash = keccak256(toBytes(matricula))
+  return privateKeyToAccount(hash).address
 }
 
 describe('Simulação Quinzenal de Emissão em Lote (mintRewardBatch)', function () {
-  let wc, admin, minter
+  let wc, minter, publicClient
   let simulacao
 
-  before(async () => {
-    const fixturePath = path.join(__dirname, 'fixtures', 'simulacao_recompensas.json')
+  before(() => {
+    const fixturePath = path.join(import.meta.dirname, 'fixtures', 'simulacao_recompensas.json')
     simulacao = JSON.parse(fs.readFileSync(fixturePath, 'utf8'))
   })
 
   beforeEach(async () => {
-    [admin, minter] = await ethers.getSigners()
-    wc = await ethers.deployContract('WydenCoin')
-    await wc.grantRole(await wc.MINTER_ROLE(), minter.address)
+    const { viem } = await hre.network.getOrCreate()
+    publicClient = await viem.getPublicClient()
+    ;[, minter] = await viem.getWalletClients()
+    wc = await viem.deployContract('WydenCoin')
+    await wc.write.grantRole([await wc.read.MINTER_ROLE(), minter.account.address])
   })
 
   it('processa com sucesso lote quinzenal com 213 emissões para 66 alunos', async () => {
@@ -35,27 +40,29 @@ describe('Simulação Quinzenal de Emissão em Lote (mintRewardBatch)', function
 
       for (const item of aluno.itens) {
         alunosArr.push(studentAddr)
-        valoresArr.push(item.valor)
-        motivosArr.push(ethers.encodeBytes32String(item.motivo))
+        valoresArr.push(BigInt(item.valor))
+        motivosArr.push(stringToHex(item.motivo, { size: 32 }))
       }
     }
 
-    expect(alunosArr.length).to.equal(simulacao.total_emissoes)
+    assert.equal(alunosArr.length, simulacao.total_emissoes)
 
     // Executa a transação atômica em lote
-    const tx = await wc.connect(minter).mintRewardBatch(alunosArr, valoresArr, motivosArr)
-    const receipt = await tx.wait()
+    const hash = await wc.write.mintRewardBatch([alunosArr, valoresArr, motivosArr], {
+      account: minter.account
+    })
+    const receipt = await publicClient.waitForTransactionReceipt({ hash })
 
     // Valida consumo de gas razoavel para 213 emissoes com registro de lotes por carteira (< 8.000.000)
-    expect(receipt.gasUsed).to.be.lessThan(8000000n)
+    assert.ok(receipt.gasUsed < 8000000n)
 
     // Valida saldo de todos os 66 alunos
     for (const [studentAddr, expectedBalance] of expectedBalances.entries()) {
-      const balance = await wc.balanceOf(studentAddr)
-      expect(balance).to.equal(expectedBalance)
+      const balance = await wc.read.balanceOf([studentAddr])
+      assert.equal(balance, expectedBalance)
     }
 
     // Valida totalSupply total distribuído
-    expect(await wc.totalSupply()).to.equal(BigInt(simulacao.total_wc_distribuido))
+    assert.equal(await wc.read.totalSupply(), BigInt(simulacao.total_wc_distribuido))
   })
 })
