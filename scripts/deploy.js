@@ -20,32 +20,26 @@ async function main () {
 
   console.log('Iniciando deploy com a conta:', deployerAddress)
 
-  // 1. Deploy do WydenCoin
   console.log('-> Fazendo deploy do WydenCoin...')
   const wc = await viem.deployContract('WydenCoin', [], { gas: 5000000n })
   console.log(`[+] WydenCoin (WC) publicado em: ${wc.address}`)
 
-  // 2. Deploy do RedemptionManager
   console.log('-> Fazendo deploy do RedemptionManager...')
   const rm = await viem.deployContract('RedemptionManager', [wc.address], { gas: 5000000n })
   console.log(`[+] RedemptionManager publicado em: ${rm.address}`)
 
-  // 3. Vincular RedemptionManager no WydenCoin
   console.log('-> Autorizando RedemptionManager no WydenCoin...')
   const txLink = await wc.write.setRedemptionManager([rm.address], { gas: 500000n })
   await publicClient.waitForTransactionReceipt({ hash: txLink })
   console.log('[OK] RedemptionManager autorizado com sucesso.')
 
-  // 4. Configurar roles do WydenCoin via variaveis de ambiente (padrao: deployer)
   await grantIfMissing(wc, publicClient, await wc.read.MINTER_ROLE(), process.env.MINTER_ADDRESS || deployerAddress, 'MINTER_ROLE')
   await grantIfMissing(wc, publicClient, await wc.read.DIRECTOR_ROLE(), process.env.DIRECTOR_ADDRESS || deployerAddress, 'DIRECTOR_ROLE')
   await grantIfMissing(wc, publicClient, await wc.read.PAUSER_ROLE(), process.env.PAUSER_ADDRESS || deployerAddress, 'PAUSER_ROLE')
 
-  // 5. Configurar roles do RedemptionManager via variaveis de ambiente (padrao: deployer)
   await grantIfMissing(rm, publicClient, await rm.read.CONFIRMER_ROLE(), process.env.CONFIRMER_ADDRESS || deployerAddress, 'CONFIRMER_ROLE')
   await grantIfMissing(rm, publicClient, await rm.read.MANAGER_ROLE(), process.env.MANAGER_ADDRESS || deployerAddress, 'MANAGER_ROLE')
 
-  // 6. Exportar enderecos para addresses.json (ignorado pelo Git)
   const chainId = await publicClient.getChainId()
   const deployedAddresses = {
     WydenCoin: wc.address,

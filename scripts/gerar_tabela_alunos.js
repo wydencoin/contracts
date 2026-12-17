@@ -1,24 +1,7 @@
 /**
- * ==============================================================================
- * Gerador de Tabela de Alunos & Carteiras Determinísticas (WydenCoin)
- * ==============================================================================
- *
- * Este script processa a base de alunos e deriva de forma 100% matemática e
- * determinística o par de chaves (carteira pública e chave privada) para cada
- * matrícula.
- *
- * Como é determinístico via Keccak-256 (secp256k1):
- * Mesmo se a blockchain for reiniciada ou zerada do zero, a mesma matrícula
- * SEMPRE gerará exatamente o mesmo endereço Ethereum!
- *
- * Arquivos gerados:
- *   1. alunos_carteiras.json -> Array estruturado para APIs e scripts Node.js
- *   2. alunos_carteiras.csv  -> Planilha CSV para importar no Supabase / Excel
- *   3. povoar_alunos.sql     -> Script SQL pronto para rodar no Supabase / PostgreSQL
- *
- * Execução:
- *   $ node gerar_tabela_alunos.js
- * ==============================================================================
+ * Gera carteiras determinísticas (Keccak-256 da matrícula) para a base de alunos.
+ * Saídas: alunos_carteiras.json, alunos_carteiras.csv, povoar_alunos.sql
+ * Uso: node scripts/gerar_tabela_alunos.js
  */
 
 import fs from 'node:fs'
