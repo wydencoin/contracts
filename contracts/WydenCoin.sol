@@ -39,7 +39,6 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         _grantRole(PAUSER_ROLE, msg.sender);
     }
 
-    // Define o endereco do contrato de resgate autorizado
     function setRedemptionManager(address _redemptionManager) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(_redemptionManager != address(0), "WydenCoin: endereco invalido");
         address anterior = redemptionManager;
@@ -47,30 +46,26 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         emit RedemptionManagerAtualizado(anterior, _redemptionManager);
     }
 
-    // Altera o prazo de expiracao (em segundos) aplicado as novas emissoes.
-    // Informe 0 para desativar expiracao em novos lotes.
+    // Altera o prazo aplicado as novas emissoes. 0 desativa a expiracao em novos lotes.
     function setPeriodoExpiracao(uint64 novoPeriodo) external onlyRole(DIRECTOR_ROLE) {
         uint64 anterior = periodoExpiracao;
         periodoExpiracao = novoPeriodo;
         emit PeriodoExpiracaoAtualizado(anterior, novoPeriodo, msg.sender);
     }
 
-    // Congela emissoes, transferencias e queimas em caso de emergencia
     function pause() external onlyRole(PAUSER_ROLE) {
         _pause();
     }
 
-    // Retoma as operacoes apos contencao de emergencia
     function unpause() external onlyRole(PAUSER_ROLE) {
         _unpause();
     }
 
-    // 0 casas decimais (1 WC = 1 inteiro)
     function decimals() public pure override returns (uint8) {
         return 0;
     }
 
-    // Retorna o saldo valido descontando lotes ja vencidos em tempo real
+    // Desconta lotes vencidos em tempo real (a queima on-chain ocorre via _purgarExpirados).
     function balanceOf(address account) public view override returns (uint256) {
         uint256 bruto = super.balanceOf(account);
         if (account == redemptionManager) {
@@ -80,7 +75,6 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         return bruto > expirado ? bruto - expirado : 0;
     }
 
-    // Retorna o total de moedas vencidas pendentes de queima on-chain para a conta
     function saldoExpiravel(address conta) public view returns (uint256 total) {
         if (conta == redemptionManager) {
             return 0;
@@ -95,7 +89,7 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         }
     }
 
-    // Retorna os lotes ainda validos da conta ordenados por vencimento mais proximo (FEFO)
+    // Lotes validos, ordenados por vencimento mais proximo (FEFO).
     function lotesAtivos(address conta) external view returns (Lote[] memory) {
         if (conta == redemptionManager) {
             return new Lote[](0);
@@ -116,25 +110,21 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         return ativos;
     }
 
-    // Queima efetivamente os lotes expirados de uma conta (reduzindo totalSupply)
     function expirarSaldo(address conta) external returns (uint256 valorQueimado) {
         return _purgarExpirados(conta);
     }
 
-    // Queima lotes expirados de multiplas contas em uma unica transacao (rotina cron)
     function expirarSaldoBatch(address[] calldata contas) external returns (uint256 totalQueimado) {
         for (uint256 i = 0; i < contas.length; i++) {
             totalQueimado += _purgarExpirados(contas[i]);
         }
     }
 
-    // Emissao individual de recompensas
     function mintReward(address aluno, uint256 valor, bytes32 motivo) external onlyRole(MINTER_ROLE) {
         _mint(aluno, valor);
         emit RewardMinted(aluno, valor, motivo);
     }
 
-    // Emissao atomica em lote (com limite maximo por transacao)
     function mintRewardBatch(
         address[] calldata alunos,
         uint256[] calldata valores,
@@ -151,7 +141,6 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         }
     }
 
-    // Hook de atualizacao de saldo: aplica pausa, bloqueia P2P e sincroniza lotes FEFO
     function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Pausable) {
         if (_purgando) {
             super._update(from, to, value);
@@ -233,7 +222,7 @@ contract WydenCoin is ERC20, ERC20Burnable, ERC20Pausable, AccessControl {
         uint256 head = _inicioLote[conta];
         uint256 len = lotes.length;
 
-        // Otimizacao: agrupa recompensas recebidas com a mesma data de vencimento (mesmo bloco/lote)
+        // Agrupa recebimentos com o mesmo vencimento (mesmo bloco/lote).
         if (len > head && lotes[len - 1].expiraEm == expiraEm) {
             uint256 soma = uint256(lotes[len - 1].valor) + valor;
             require(soma <= type(uint128).max, "WydenCoin: saldo excede limite do lote");
