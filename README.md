@@ -84,7 +84,7 @@ Os endereços implantados são gravados automaticamente em `addresses.json`.
 
 ## Códigos de Motivo de Emissão (`bytes32`)
 
-O parâmetro `motivo` é codificado em `bytes32` legível via `ethers.encodeBytes32String("<CODIGO>")`:
+O parâmetro `motivo` é codificado em `bytes32` (32 bytes) via `stringToHex("<CODIGO>", { size: 32 })` (viem):
 
 | Código (`motivo`) | Descrição | Critério | Referência |
 | :--- | :--- | :--- | :--- |
@@ -138,4 +138,4 @@ A documentação canônica de integração via API REST e SDK cliente reside no 
 
 Exemplos disponíveis neste repositório (configurados via `.env`):
 * Cliente REST via Gateway: [`scripts/gateway_client.example.js`](scripts/gateway_client.example.js)
-* Integração direta via `ethers.js`: [`scripts/backend_api.example.js`](scripts/backend_api.example.js)
+* Integração direta via `viem`: [`scripts/backend_api.example.js`](scripts/backend_api.example.js)
