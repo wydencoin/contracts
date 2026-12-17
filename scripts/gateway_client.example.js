@@ -15,6 +15,8 @@
  * ==============================================================================
  */
 
+import path from 'node:path'
+
 const GATEWAY_URL = process.env.BLOCKCHAIN_GATEWAY_URL || ''
 const API_KEY = process.env.BLOCKCHAIN_GATEWAY_TOKEN || ''
 
@@ -366,15 +368,15 @@ async function main () {
 }
 
 // Exporta a classe para ser importada como modulo no backend da aplicacao:
-// const { WydencoinGatewayClient } = require('./gateway_client');
-module.exports = {
+// import { WydencoinGatewayClient } from './gateway_client.js'
+export {
   WydencoinGatewayClient,
   GATEWAY_URL,
   API_KEY
 }
 
 // Executa a demonstracao caso o script seja chamado diretamente via terminal
-if (require.main === module) {
+if (path.resolve(process.argv[1] || '') === import.meta.filename) {
   main().catch((erro) => {
     console.error('\n[FALHA NO CLIENTE]:', erro.message)
     process.exit(1)
