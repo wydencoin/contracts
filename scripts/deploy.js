@@ -1,61 +1,55 @@
 // npx hardhat run scripts/deploy.js --network localhost
 // npx hardhat run scripts/deploy.js --network besuLocal
-const { ethers } = require('hardhat')
-const fs = require('fs')
-const path = require('path')
+import hre from 'hardhat'
+import fs from 'node:fs'
+import path from 'node:path'
 
-async function grantIfMissing (contract, role, target, label) {
-  if (!(await contract.hasRole(role, target))) {
-    const tx = await contract.grantRole(role, target, { gasLimit: 500000 })
-    await tx.wait()
+async function grantIfMissing (contract, publicClient, role, target, label) {
+  if (!(await contract.read.hasRole([role, target]))) {
+    const hash = await contract.write.grantRole([role, target], { gas: 500000n })
+    await publicClient.waitForTransactionReceipt({ hash })
     console.log(`[OK] ${label} concedida a ${target}`)
   }
 }
 
 async function main () {
-  const [deployer] = await ethers.getSigners()
-  console.log('Iniciando deploy com a conta:', deployer.address)
+  const { viem, networkName } = await hre.network.getOrCreate()
+  const publicClient = await viem.getPublicClient()
+  const [deployer] = await viem.getWalletClients()
+  const deployerAddress = deployer.account.address
 
-  // 1. Deploy do WydenCoin
+  console.log('Iniciando deploy com a conta:', deployerAddress)
+
   console.log('-> Fazendo deploy do WydenCoin...')
-  const wc = await ethers.deployContract('WydenCoin', { gasLimit: 5000000 })
-  await wc.waitForDeployment()
-  const wcAddress = await wc.getAddress()
-  console.log(`[+] WydenCoin (WC) publicado em: ${wcAddress}`)
+  const wc = await viem.deployContract('WydenCoin', [], { gas: 5000000n })
+  console.log(`[+] WydenCoin (WC) publicado em: ${wc.address}`)
 
-  // 2. Deploy do RedemptionManager
   console.log('-> Fazendo deploy do RedemptionManager...')
-  const rm = await ethers.deployContract('RedemptionManager', [wcAddress], { gasLimit: 5000000 })
-  await rm.waitForDeployment()
-  const rmAddress = await rm.getAddress()
-  console.log(`[+] RedemptionManager publicado em: ${rmAddress}`)
+  const rm = await viem.deployContract('RedemptionManager', [wc.address], { gas: 5000000n })
+  console.log(`[+] RedemptionManager publicado em: ${rm.address}`)
 
-  // 3. Vincular RedemptionManager no WydenCoin
   console.log('-> Autorizando RedemptionManager no WydenCoin...')
-  const txLink = await wc.setRedemptionManager(rmAddress, { gasLimit: 500000 })
-  await txLink.wait()
+  const txLink = await wc.write.setRedemptionManager([rm.address], { gas: 500000n })
+  await publicClient.waitForTransactionReceipt({ hash: txLink })
   console.log('[OK] RedemptionManager autorizado com sucesso.')
 
-  // 4. Configurar roles do WydenCoin via variaveis de ambiente (padrao: deployer)
-  await grantIfMissing(wc, await wc.MINTER_ROLE(), process.env.MINTER_ADDRESS || deployer.address, 'MINTER_ROLE')
-  await grantIfMissing(wc, await wc.DIRECTOR_ROLE(), process.env.DIRECTOR_ADDRESS || deployer.address, 'DIRECTOR_ROLE')
-  await grantIfMissing(wc, await wc.PAUSER_ROLE(), process.env.PAUSER_ADDRESS || deployer.address, 'PAUSER_ROLE')
+  await grantIfMissing(wc, publicClient, await wc.read.MINTER_ROLE(), process.env.MINTER_ADDRESS || deployerAddress, 'MINTER_ROLE')
+  await grantIfMissing(wc, publicClient, await wc.read.DIRECTOR_ROLE(), process.env.DIRECTOR_ADDRESS || deployerAddress, 'DIRECTOR_ROLE')
+  await grantIfMissing(wc, publicClient, await wc.read.PAUSER_ROLE(), process.env.PAUSER_ADDRESS || deployerAddress, 'PAUSER_ROLE')
 
-  // 5. Configurar roles do RedemptionManager via variaveis de ambiente (padrao: deployer)
-  await grantIfMissing(rm, await rm.CONFIRMER_ROLE(), process.env.CONFIRMER_ADDRESS || deployer.address, 'CONFIRMER_ROLE')
-  await grantIfMissing(rm, await rm.MANAGER_ROLE(), process.env.MANAGER_ADDRESS || deployer.address, 'MANAGER_ROLE')
+  await grantIfMissing(rm, publicClient, await rm.read.CONFIRMER_ROLE(), process.env.CONFIRMER_ADDRESS || deployerAddress, 'CONFIRMER_ROLE')
+  await grantIfMissing(rm, publicClient, await rm.read.MANAGER_ROLE(), process.env.MANAGER_ADDRESS || deployerAddress, 'MANAGER_ROLE')
 
-  // 6. Exportar enderecos para addresses.json (ignorado pelo Git)
-  const network = await ethers.provider.getNetwork()
+  const chainId = await publicClient.getChainId()
   const deployedAddresses = {
-    WydenCoin: wcAddress,
-    RedemptionManager: rmAddress,
-    network: network.name,
-    chainId: network.chainId.toString(),
+    WydenCoin: wc.address,
+    RedemptionManager: rm.address,
+    network: networkName,
+    chainId: chainId.toString(),
     updatedAt: new Date().toISOString()
   }
 
-  const outputPath = path.join(__dirname, '..', 'addresses.json')
+  const outputPath = path.join(import.meta.dirname, '..', 'addresses.json')
   fs.writeFileSync(outputPath, JSON.stringify(deployedAddresses, null, 2))
   console.log(`[OK] Enderecos gravados em: ${outputPath}`)
   console.log('\nDeploy finalizado com sucesso!')

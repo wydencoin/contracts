@@ -1,32 +1,16 @@
 /**
- * ==============================================================================
- * Gerador de Tabela de Alunos & Carteiras Determinísticas (WydenCoin)
- * ==============================================================================
- *
- * Este script processa a base de alunos e deriva de forma 100% matemática e
- * determinística o par de chaves (carteira pública e chave privada) para cada
- * matrícula.
- *
- * Como é determinístico via Keccak-256 (secp256k1):
- * Mesmo se a blockchain for reiniciada ou zerada do zero, a mesma matrícula
- * SEMPRE gerará exatamente o mesmo endereço Ethereum!
- *
- * Arquivos gerados:
- *   1. alunos_carteiras.json -> Array estruturado para APIs e scripts Node.js
- *   2. alunos_carteiras.csv  -> Planilha CSV para importar no Supabase / Excel
- *   3. povoar_alunos.sql     -> Script SQL pronto para rodar no Supabase / PostgreSQL
- *
- * Execução:
- *   $ node gerar_tabela_alunos.js
- * ==============================================================================
+ * Gera carteiras determinísticas (Keccak-256 da matrícula) para a base de alunos.
+ * Saídas: alunos_carteiras.json, alunos_carteiras.csv, povoar_alunos.sql
+ * Uso: node scripts/gerar_tabela_alunos.js
  */
 
-const fs = require('fs')
-const path = require('path')
-const ethers = require('ethers')
+import fs from 'node:fs'
+import path from 'node:path'
+import { keccak256, toBytes } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
 
 // Caminho do arquivo de simulação / base
-const simPath = path.join(__dirname, 'simulacao_recompensas.json')
+const simPath = path.join(import.meta.dirname, 'simulacao_recompensas.json')
 
 if (!fs.existsSync(simPath)) {
   console.error(`[ERRO] Arquivo de base não encontrado em: ${simPath}`)
@@ -42,27 +26,27 @@ console.log(`-> Processando ${simData.total_alunos} alunos da base de Sistemas d
 
 const alunos = simData.alunos.map((aluno, index) => {
   // Derivação matemática: hash da matrícula gera a chave privada e a carteira
-  const hash = ethers.keccak256(ethers.toUtf8Bytes(aluno.matricula))
-  const wallet = new ethers.Wallet(hash)
+  const hash = keccak256(toBytes(aluno.matricula))
+  const account = privateKeyToAccount(hash)
 
   return {
     id: index + 1,
     matricula: aluno.matricula,
     modalidade: aluno.bu || 'PRESENCIAL',
     curso: 'Sistemas de Informação',
-    carteira_address: wallet.address,
-    private_key: wallet.privateKey,
+    carteira_address: account.address,
+    private_key: hash,
     total_wc_estimado: aluno.total_wc || 0
   }
 })
 
 // 1. Gerar JSON
-const jsonOutput = path.join(__dirname, 'alunos_carteiras.json')
+const jsonOutput = path.join(import.meta.dirname, 'alunos_carteiras.json')
 fs.writeFileSync(jsonOutput, JSON.stringify(alunos, null, 2), 'utf8')
 console.log(`[OK] 1. JSON gerado: ${jsonOutput}`)
 
 // 2. Gerar CSV
-const csvOutput = path.join(__dirname, 'alunos_carteiras.csv')
+const csvOutput = path.join(import.meta.dirname, 'alunos_carteiras.csv')
 const csvLines = [
   'id,matricula,modalidade,curso,carteira_address,private_key,total_wc_estimado'
 ]
@@ -73,7 +57,7 @@ fs.writeFileSync(csvOutput, csvLines.join('\n'), 'utf8')
 console.log(`[OK] 2. CSV gerado: ${csvOutput}`)
 
 // 3. Gerar SQL para Supabase / PostgreSQL
-const sqlOutput = path.join(__dirname, 'povoar_alunos.sql')
+const sqlOutput = path.join(import.meta.dirname, 'povoar_alunos.sql')
 const sqlLines = [
   '-- ==============================================================================',
   '-- Script de Povoamento Inicial: Alunos & Carteiras Blockchain (WydenCoin)',
