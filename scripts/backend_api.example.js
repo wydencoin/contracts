@@ -12,7 +12,6 @@ import {
 } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 
-
 const RPC_URL = process.env.BESU_RPC_URL || 'http://127.0.0.1:8545'
 const ADMIN_PRIVATE_KEY = process.env.ADMIN_PRIVATE_KEY || process.env.DEPLOYER_PRIVATE_KEY || ''
 
